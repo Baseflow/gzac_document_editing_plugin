@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: gzac-document-editing
+  # PostgreSQL: set SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD.
+
+server:
+  port: ${PORT:8095}
+
+app:
+  # The secret entered when registering the app in GZAC; GZAC signs every contract call with it.
+  # Required, at least 16 characters.
+  admin-token: ${ADMIN_TOKEN}

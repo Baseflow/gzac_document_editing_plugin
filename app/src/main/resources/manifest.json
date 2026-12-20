@@ -1,0 +1,65 @@
+{
+  "pluginId": "document-editing",
+  "version": "0.1.0",
+  "provider": "Baseflow",
+  "compatibility": { "minGzacVersion": "13.56.0" },
+  "translations": {
+    "en": {
+      "name": "Document editing",
+      "description": "View and edit a case's documents in the browser with Collabora Online.",
+      "caseTab.title": "Documents",
+      "caseTab.loading": "Loading documents…",
+      "caseTab.empty": "This case has no documents.",
+      "caseTab.error": "The documents could not be loaded.",
+      "caseTab.column.titel": "Title"
+    },
+    "nl": {
+      "name": "Documenten bewerken",
+      "description": "Documenten van een zaak in de browser bekijken en bewerken met Collabora Online.",
+      "caseTab.title": "Documenten",
+      "caseTab.loading": "Documenten laden…",
+      "caseTab.empty": "Deze zaak heeft geen documenten.",
+      "caseTab.error": "De documenten konden niet worden geladen.",
+      "caseTab.column.titel": "Titel"
+    }
+  },
+  "configurationSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "documentenApiUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Documenten API URL",
+        "x-egress-target": true
+      },
+      "clientId": {
+        "type": "string",
+        "title": "Client ID"
+      },
+      "clientSecret": {
+        "type": "string",
+        "title": "Client secret",
+        "x-secret": true
+      },
+      "collaboraUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Collabora URL",
+        "x-egress-target": true
+      }
+    },
+    "required": ["documentenApiUrl", "clientId", "clientSecret", "collaboraUrl"],
+    "additionalProperties": false
+  },
+  "permissions": {
+    "capabilities": ["gzac_api", "http_request", "frontend_data"],
+    "endpoints": [
+      { "method": "GET", "pattern": "/api/v2/zaken-api/document/*/files" }
+    ]
+  },
+  "frontendBundles": [
+    { "type": "case-tab", "key": "documents", "title": "Documenten", "path": "/bundles/case-tab.html" }
+  ],
+  "actions": []
+}

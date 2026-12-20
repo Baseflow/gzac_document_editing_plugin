@@ -1,0 +1,155 @@
+package com.baseflow.documentediting
+
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.util.UUID
+
+/** The case tab's calls to the app, as GZAC's iframe proxy forwards them to `/data`. */
+class DataTest : AppTest() {
+
+    private val json = jacksonObjectMapper()
+    private val configurationId = UUID.randomUUID().toString()
+    private val caseId = UUID.randomUUID().toString()
+
+    // Verdicts are cached per token, so every test uses its own tokens.
+    private val tokenA = "a-${UUID.randomUUID()}"
+    private val tokenB = "b-${UUID.randomUUID()}"
+
+    @BeforeEach
+    fun configure() {
+        asGzac("POST", "/api/host/configurations/$configurationId", pushBody(gzacBaseUrl = gzac.baseUrl))
+    }
+
+    private fun caseWorker(token: String, configuration: String = configurationId) {
+        gzac.users[token] = FakeGzac.User(configuration, "case-worker-$token", clock.instant().plus(Duration.ofMinutes(5)))
+    }
+
+    private fun data(token: String?, path: String = "/documents", configuration: String = configurationId): HttpResponse<String> {
+        val body = json.writeValueAsString(
+            mapOf(
+                "configurationId" to configuration,
+                "method" to "GET",
+                "path" to path,
+                "context" to mapOf("documentId" to caseId, "pluginConfigurationId" to configuration),
+                "userToken" to token,
+            ),
+        )
+        return send(
+            HttpRequest.newBuilder(url("/plugins/document-editing/0.1.0/data"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)),
+        )
+    }
+
+    private fun titels(response: HttpResponse<String>) = json.readTree(response.body())["content"].map { it["titel"].asText() }
+
+    @Test
+    fun `lists the Case's Documents by Titel as GZAC shows them to the Case Worker`() {
+        caseWorker(tokenA)
+        gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"), gzacDocument("Aanvraag"))
+
+        val response = data(tokenA)
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(titels(response)).containsExactly("Besluit", "Aanvraag")
+    }
+
+    @Test
+    fun `a Case Worker only sees the Documents GZAC lets them see`() {
+        caseWorker(tokenA)
+        caseWorker(tokenB)
+        gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"), gzacDocument("Vertrouwelijk advies"))
+        gzac.documents[caseId to tokenB] = listOf(gzacDocument("Besluit"))
+
+        assertThat(titels(data(tokenB))).containsExactly("Besluit")
+    }
+
+    @Test
+    fun `a Case GZAC refuses the Case Worker is refused`() {
+        caseWorker(tokenA)
+
+        assertThat(data(tokenA).statusCode()).isEqualTo(403)
+    }
+
+    @Test
+    fun `a token GZAC rejects is refused with 401`() {
+        assertThat(data("forged-token").statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `a call without token is refused with 401`() {
+        assertThat(data(null).statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `a token for another configuration is refused with 403`() {
+        caseWorker(tokenA, configuration = UUID.randomUUID().toString())
+        gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
+
+        assertThat(data(tokenA).statusCode()).isEqualTo(403)
+    }
+
+    @Test
+    fun `a configuration without the frontend_data grant is refused with 403`() {
+        val ungranted = UUID.randomUUID().toString()
+        asGzac("POST", "/api/host/configurations/$ungranted", pushBody(gzacBaseUrl = gzac.baseUrl, grantedCapabilities = listOf("gzac_api")))
+        caseWorker(tokenA, configuration = ungranted)
+        gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
+
+        assertThat(data(tokenA, configuration = ungranted).statusCode()).isEqualTo(403)
+    }
+
+    @Test
+    fun `fails closed with 503 when GZAC cannot answer the introspection`() {
+        caseWorker(tokenA)
+        gzac.introspectionStatus = 500
+
+        assertThat(data(tokenA).statusCode()).isEqualTo(503)
+    }
+
+    @Test
+    fun `fails closed with 503 when GZAC is unreachable`() {
+        val unreachable = UUID.randomUUID().toString()
+        asGzac("POST", "/api/host/configurations/$unreachable", pushBody(gzacBaseUrl = "http://localhost:1"))
+
+        assertThat(data(tokenA, configuration = unreachable).statusCode()).isEqualTo(503)
+    }
+
+    @Test
+    fun `caches a verdict for at most 60 seconds`() {
+        caseWorker(tokenA)
+        gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
+
+        data(tokenA)
+        data(tokenA)
+        assertThat(gzac.introspections.get()).isEqualTo(1)
+
+        clock.advance(Duration.ofSeconds(61))
+        data(tokenA)
+        assertThat(gzac.introspections.get()).isEqualTo(2)
+    }
+
+    @Test
+    fun `never caches a verdict past the token's expiry`() {
+        gzac.users[tokenA] = FakeGzac.User(configurationId, "case-worker", clock.instant().plusSeconds(10))
+        gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
+        data(tokenA)
+
+        clock.advance(Duration.ofSeconds(11))
+        gzac.users.remove(tokenA)
+
+        assertThat(data(tokenA).statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `an unknown data path is 404`() {
+        caseWorker(tokenA)
+
+        assertThat(data(tokenA, path = "/nope").statusCode()).isEqualTo(404)
+    }
+}

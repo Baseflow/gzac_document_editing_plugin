@@ -1,0 +1,9 @@
+.gradle/
+build/
+.idea/
+*.iml
+node_modules/
+case-tab/dist/
+case-tab/test-results/
+case-tab/playwright-report/
+.DS_Store
