@@ -33,7 +33,8 @@ class GzacContractTest : AppTest() {
         assertThat(manifest["configurationSchema"]["properties"]["clientSecret"]["x-secret"].asBoolean()).isTrue()
         assertThat(manifest["permissions"]["endpoints"].map { it["method"].asText() + " " + it["pattern"].asText() })
             .contains("GET /api/v2/zaken-api/document/*/files")
-        assertThat(manifest["permissions"]["capabilities"].map { it.asText() }).contains("frontend_data")
+        assertThat(manifest["permissions"]["capabilities"].map { it.asText() }).containsExactlyInAnyOrder("gzac_api", "frontend_data")
+        assertThat(plugins[0]["contentHash"].asText()).startsWith("sha256:")
     }
 
     @Test

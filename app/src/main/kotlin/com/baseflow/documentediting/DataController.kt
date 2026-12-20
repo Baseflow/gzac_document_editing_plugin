@@ -68,7 +68,7 @@ class DataController(
 
         val response = gzac.caseDocuments(configuration.gzacBaseUrl, userToken, caseId)
         return when {
-            response.ok -> ResponseEntity.ok(mapOf("content" to (response.body?.get("content")?.map(::listRow) ?: emptyList())))
+            response.ok -> ResponseEntity.ok(mapOf("content" to (response.body?.map(::listRow) ?: emptyList())))
             response.status in setOf(401, 403, 404) -> error(HttpStatus.FORBIDDEN, "GZAC refused access to this Case")
             else -> {
                 log.warn("GZAC answered {} listing the Documents of Case {}", response.status, caseId)

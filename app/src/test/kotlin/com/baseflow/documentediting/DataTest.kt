@@ -25,11 +25,11 @@ class DataTest : AppTest() {
         asGzac("POST", "/api/host/configurations/$configurationId", pushBody(gzacBaseUrl = gzac.baseUrl))
     }
 
-    private fun caseWorker(token: String, configuration: String = configurationId) {
-        gzac.users[token] = FakeGzac.User(configuration, "case-worker-$token", clock.instant().plus(Duration.ofMinutes(5)))
+    private fun caseWorker(token: String, configuration: String = configurationId, validFor: Duration = Duration.ofMinutes(5)) {
+        gzac.caseWorkers[token] = FakeGzac.CaseWorker(configuration, "case-worker-$token", clock.instant().plus(validFor))
     }
 
-    private fun data(token: String?, path: String = "/documents", configuration: String = configurationId): HttpResponse<String> {
+    private fun asCaseTab(token: String?, path: String = "/documents", configuration: String = configurationId): HttpResponse<String> {
         val body = json.writeValueAsString(
             mapOf(
                 "configurationId" to configuration,
@@ -53,7 +53,7 @@ class DataTest : AppTest() {
         caseWorker(tokenA)
         gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"), gzacDocument("Aanvraag"))
 
-        val response = data(tokenA)
+        val response = asCaseTab(tokenA)
 
         assertThat(response.statusCode()).isEqualTo(200)
         assertThat(titels(response)).containsExactly("Besluit", "Aanvraag")
@@ -66,24 +66,33 @@ class DataTest : AppTest() {
         gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"), gzacDocument("Vertrouwelijk advies"))
         gzac.documents[caseId to tokenB] = listOf(gzacDocument("Besluit"))
 
-        assertThat(titels(data(tokenB))).containsExactly("Besluit")
+        assertThat(titels(asCaseTab(tokenB))).containsExactly("Besluit")
+    }
+
+    @Test
+    fun `lists every Document of a Case, not just GZAC's first page`() {
+        caseWorker(tokenA)
+        val all = (1..2045).map { gzacDocument("Document $it") }
+        gzac.documents[caseId to tokenA] = all
+
+        assertThat(titels(asCaseTab(tokenA))).containsExactlyElementsOf(all.map { it["titel"] as String })
     }
 
     @Test
     fun `a Case GZAC refuses the Case Worker is refused`() {
         caseWorker(tokenA)
 
-        assertThat(data(tokenA).statusCode()).isEqualTo(403)
+        assertThat(asCaseTab(tokenA).statusCode()).isEqualTo(403)
     }
 
     @Test
     fun `a token GZAC rejects is refused with 401`() {
-        assertThat(data("forged-token").statusCode()).isEqualTo(401)
+        assertThat(asCaseTab("forged-token").statusCode()).isEqualTo(401)
     }
 
     @Test
     fun `a call without token is refused with 401`() {
-        assertThat(data(null).statusCode()).isEqualTo(401)
+        assertThat(asCaseTab(null).statusCode()).isEqualTo(401)
     }
 
     @Test
@@ -91,7 +100,7 @@ class DataTest : AppTest() {
         caseWorker(tokenA, configuration = UUID.randomUUID().toString())
         gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
 
-        assertThat(data(tokenA).statusCode()).isEqualTo(403)
+        assertThat(asCaseTab(tokenA).statusCode()).isEqualTo(403)
     }
 
     @Test
@@ -101,7 +110,7 @@ class DataTest : AppTest() {
         caseWorker(tokenA, configuration = ungranted)
         gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
 
-        assertThat(data(tokenA, configuration = ungranted).statusCode()).isEqualTo(403)
+        assertThat(asCaseTab(tokenA, configuration = ungranted).statusCode()).isEqualTo(403)
     }
 
     @Test
@@ -109,7 +118,7 @@ class DataTest : AppTest() {
         caseWorker(tokenA)
         gzac.introspectionStatus = 500
 
-        assertThat(data(tokenA).statusCode()).isEqualTo(503)
+        assertThat(asCaseTab(tokenA).statusCode()).isEqualTo(503)
     }
 
     @Test
@@ -117,7 +126,7 @@ class DataTest : AppTest() {
         val unreachable = UUID.randomUUID().toString()
         asGzac("POST", "/api/host/configurations/$unreachable", pushBody(gzacBaseUrl = "http://localhost:1"))
 
-        assertThat(data(tokenA, configuration = unreachable).statusCode()).isEqualTo(503)
+        assertThat(asCaseTab(tokenA, configuration = unreachable).statusCode()).isEqualTo(503)
     }
 
     @Test
@@ -125,31 +134,31 @@ class DataTest : AppTest() {
         caseWorker(tokenA)
         gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
 
-        data(tokenA)
-        data(tokenA)
+        asCaseTab(tokenA)
+        asCaseTab(tokenA)
         assertThat(gzac.introspections.get()).isEqualTo(1)
 
         clock.advance(Duration.ofSeconds(61))
-        data(tokenA)
+        asCaseTab(tokenA)
         assertThat(gzac.introspections.get()).isEqualTo(2)
     }
 
     @Test
     fun `never caches a verdict past the token's expiry`() {
-        gzac.users[tokenA] = FakeGzac.User(configurationId, "case-worker", clock.instant().plusSeconds(10))
+        caseWorker(tokenA, validFor = Duration.ofSeconds(10))
         gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
-        data(tokenA)
+        asCaseTab(tokenA)
 
         clock.advance(Duration.ofSeconds(11))
-        gzac.users.remove(tokenA)
+        gzac.caseWorkers.remove(tokenA)
 
-        assertThat(data(tokenA).statusCode()).isEqualTo(401)
+        assertThat(asCaseTab(tokenA).statusCode()).isEqualTo(401)
     }
 
     @Test
     fun `an unknown data path is 404`() {
         caseWorker(tokenA)
 
-        assertThat(data(tokenA, path = "/nope").statusCode()).isEqualTo(404)
+        assertThat(asCaseTab(tokenA, path = "/nope").statusCode()).isEqualTo(404)
     }
 }

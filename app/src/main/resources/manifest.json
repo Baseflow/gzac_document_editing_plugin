@@ -30,8 +30,7 @@
       "documentenApiUrl": {
         "type": "string",
         "format": "uri",
-        "title": "Documenten API URL",
-        "x-egress-target": true
+        "title": "Documenten API URL"
       },
       "clientId": {
         "type": "string",
@@ -45,15 +44,14 @@
       "collaboraUrl": {
         "type": "string",
         "format": "uri",
-        "title": "Collabora URL",
-        "x-egress-target": true
+        "title": "Collabora URL"
       }
     },
     "required": ["documentenApiUrl", "clientId", "clientSecret", "collaboraUrl"],
     "additionalProperties": false
   },
   "permissions": {
-    "capabilities": ["gzac_api", "http_request", "frontend_data"],
+    "capabilities": ["gzac_api", "frontend_data"],
     "endpoints": [
       { "method": "GET", "pattern": "/api/v2/zaken-api/document/*/files" }
     ]

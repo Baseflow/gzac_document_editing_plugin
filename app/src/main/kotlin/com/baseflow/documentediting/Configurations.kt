@@ -59,15 +59,15 @@ class Configurations(
     fun delete(id: UUID): Boolean = jdbc.sql("delete from configuration where id = :id").param("id", id).update() > 0
 
     fun find(id: UUID): Configuration? =
-        jdbc.sql("select * from configuration where id = :id").param("id", id).query(::map).optional().orElse(null)
+        jdbc.sql("select * from configuration where id = :id").param("id", id).query(::toConfiguration).optional().orElse(null)
 
-    fun all(): List<Configuration> = jdbc.sql("select * from configuration order by id").query(::map).list()
+    fun all(): List<Configuration> = jdbc.sql("select * from configuration order by id").query(::toConfiguration).list()
 
     private companion object {
-        val STRING_MAP = object : TypeReference<Map<String, Any?>>() {}
+        val PROPERTIES_TYPE = object : TypeReference<Map<String, Any?>>() {}
     }
 
-    private fun map(rs: ResultSet, @Suppress("UNUSED_PARAMETER") row: Int) = Configuration(
+    private fun toConfiguration(rs: ResultSet, @Suppress("UNUSED_PARAMETER") row: Int) = Configuration(
         id = rs.getObject("id", UUID::class.java),
         pluginId = rs.getString("plugin_id"),
         pluginVersion = rs.getString("plugin_version"),
@@ -75,7 +75,7 @@ class Configurations(
         title = rs.getString("title"),
         gzacBaseUrl = rs.getString("gzac_base_url"),
         serviceToken = rs.getString("service_token"),
-        properties = objectMapper.readValue(rs.getString("properties"), STRING_MAP),
+        properties = objectMapper.readValue(rs.getString("properties"), PROPERTIES_TYPE),
         grantedCapabilities = (rs.getArray("granted_capabilities").array as Array<*>).map { it.toString() }.toSet(),
     )
 }

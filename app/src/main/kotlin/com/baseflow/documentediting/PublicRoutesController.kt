@@ -8,32 +8,18 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PutMapping
-import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * What GZAC's frontend and the sandboxed iframe fetch from the app: the case-tab bundle, the
- * manifest (for the SDK's translations) and the embedder probe. Plus the signed announcement of
- * which GZAC frontends may frame the bundle.
+ * What GZAC's frontend and the sandboxed iframe fetch from the app, unsigned: the case-tab bundle,
+ * the manifest (for the SDK's translations) and the embedder probe.
  */
 @RestController
 class PublicRoutesController(
     private val manifest: Manifest,
     private val frameAncestors: FrameAncestors,
 ) {
-
-    data class GzacInstance(val gzacBaseUrl: String? = null, val frontendOrigins: List<String>? = null)
-
-    @PutMapping("/api/host/gzac-instances")
-    fun announce(@RequestBody body: GzacInstance): ResponseEntity<Any> {
-        if (body.gzacBaseUrl.isNullOrBlank() || body.frontendOrigins == null) {
-            return ResponseEntity.badRequest().body(mapOf("error" to "Expected {gzacBaseUrl, frontendOrigins[]}"))
-        }
-        val origins = frameAncestors.announce(body.gzacBaseUrl, body.frontendOrigins)
-        return ResponseEntity.ok(mapOf("gzacBaseUrl" to body.gzacBaseUrl, "frontendOrigins" to origins))
-    }
 
     @CrossOrigin(origins = ["*"])
     @GetMapping("/plugins/{pluginId}/{version}/plugin-manifest")

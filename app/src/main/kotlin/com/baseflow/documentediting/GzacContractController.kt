@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
@@ -18,6 +19,7 @@ import java.util.UUID
 class GzacContractController(
     private val manifest: Manifest,
     private val configurations: Configurations,
+    private val frameAncestors: FrameAncestors,
 ) {
 
     @GetMapping("/health")
@@ -25,7 +27,12 @@ class GzacContractController(
 
     @GetMapping("/api/host/plugins")
     fun plugins() = listOf(
-        mapOf("pluginId" to manifest.pluginId, "version" to manifest.version, "manifest" to manifest.json),
+        mapOf(
+            "pluginId" to manifest.pluginId,
+            "version" to manifest.version,
+            "manifest" to manifest.json,
+            "contentHash" to manifest.contentHash,
+        ),
     )
 
     /** POST is an upsert: GZAC re-pushes every configuration on every poll with a fresh service token. */
@@ -34,11 +41,18 @@ class GzacContractController(
         if (body.serviceToken.isNullOrBlank() || body.gzacBaseUrl.isNullOrBlank()) {
             return ResponseEntity.badRequest().body(mapOf("error" to "serviceToken and gzacBaseUrl are required"))
         }
+        if (body.pluginId != manifest.pluginId || body.pluginVersion != manifest.version) {
+            return ResponseEntity.badRequest().body(mapOf("error" to "This app serves ${manifest.pluginId}@${manifest.version}"))
+        }
+        // The admin accepted a footprint; refuse to run under one they didn't accept.
+        if (body.expectedContentHash != null && body.expectedContentHash != manifest.contentHash) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf("error" to "Served content differs from the accepted content"))
+        }
         configurations.upsert(
             Configuration(
                 id = id,
-                pluginId = body.pluginId ?: manifest.pluginId,
-                pluginVersion = body.pluginVersion ?: manifest.version,
+                pluginId = body.pluginId,
+                pluginVersion = body.pluginVersion,
                 ownerId = body.ownerId,
                 title = body.title,
                 gzacBaseUrl = body.gzacBaseUrl,
@@ -67,9 +81,22 @@ class GzacContractController(
         )
     }
 
+    /** Which GZAC frontends may frame the case tab; re-announced on every poll. */
+    @PutMapping("/api/host/gzac-instances")
+    fun announce(@RequestBody body: GzacInstance): ResponseEntity<Any> {
+        if (body.gzacBaseUrl.isNullOrBlank() || body.frontendOrigins == null) {
+            return ResponseEntity.badRequest().body(mapOf("error" to "Expected {gzacBaseUrl, frontendOrigins[]}"))
+        }
+        val origins = frameAncestors.announce(body.gzacBaseUrl, body.frontendOrigins)
+        return ResponseEntity.ok(mapOf("gzacBaseUrl" to body.gzacBaseUrl, "frontendOrigins" to origins))
+    }
+
+    data class GzacInstance(val gzacBaseUrl: String? = null, val frontendOrigins: List<String>? = null)
+
     data class ConfigurationPush(
         val pluginId: String? = null,
         val pluginVersion: String? = null,
+        val expectedContentHash: String? = null,
         val title: String? = null,
         val properties: Map<String, Any?> = emptyMap(),
         val serviceToken: String? = null,

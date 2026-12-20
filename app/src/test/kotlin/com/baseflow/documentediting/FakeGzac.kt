@@ -15,13 +15,13 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class FakeGzac {
 
-    data class User(val configurationId: String, val login: String, val expiresAt: Instant)
+    data class CaseWorker(val configurationId: String, val login: String, val expiresAt: Instant)
 
     private val json = jacksonObjectMapper()
     private val server = HttpServer.create(InetSocketAddress("localhost", 0), 0)
 
-    /** Tokens GZAC accepts, and who they belong to. */
-    val users = ConcurrentHashMap<String, User>()
+    /** User tokens GZAC accepts, and the Case Worker each belongs to. */
+    val caseWorkers = ConcurrentHashMap<String, CaseWorker>()
 
     /** What GZAC lets each user see: (caseId, token) → Documents. */
     val documents = ConcurrentHashMap<Pair<String, String>, List<Map<String, Any?>>>()
@@ -35,24 +35,27 @@ class FakeGzac {
         server.createContext("/api/v1/external-plugin/user-token/introspect") { exchange ->
             introspections.incrementAndGet()
             introspectionStatus?.let { return@createContext exchange.reply(it, mapOf("error" to "forced")) }
-            val user = users[exchange.bearer()] ?: return@createContext exchange.reply(401, mapOf("error" to "Unauthorized"))
+            val caseWorker = caseWorkers[exchange.bearer()] ?: return@createContext exchange.reply(401, mapOf("error" to "Unauthorized"))
             exchange.reply(
                 200,
-                mapOf("subject" to user.login, "configurationId" to user.configurationId, "expiresAt" to user.expiresAt.toString()),
+                mapOf("subject" to caseWorker.login, "configurationId" to caseWorker.configurationId, "expiresAt" to caseWorker.expiresAt.toString()),
             )
         }
         server.createContext("/api/v2/zaken-api/document/") { exchange ->
             val caseId = exchange.requestURI.path.removePrefix("/api/v2/zaken-api/document/").removeSuffix("/files")
             val token = exchange.bearer() ?: return@createContext exchange.reply(401, mapOf("error" to "Unauthorized"))
-            if (!users.containsKey(token)) return@createContext exchange.reply(401, mapOf("error" to "Unauthorized"))
+            if (!caseWorkers.containsKey(token)) return@createContext exchange.reply(401, mapOf("error" to "Unauthorized"))
             val visible = documents[caseId to token] ?: return@createContext exchange.reply(403, mapOf("error" to "Forbidden"))
-            exchange.reply(200, page(visible))
+            val query = exchange.requestURI.query.orEmpty().split("&").mapNotNull {
+                it.split("=", limit = 2).takeIf { kv -> kv.size == 2 }?.let { (k, v) -> k to v }
+            }.toMap()
+            exchange.reply(200, page(visible, query["page"]?.toInt() ?: 0, query["size"]?.toInt() ?: 20))
         }
         server.start()
     }
 
     fun reset() {
-        users.clear()
+        caseWorkers.clear()
         documents.clear()
         introspectionStatus = null
         introspections.set(0)
@@ -60,13 +63,18 @@ class FakeGzac {
 
     fun stop() = server.stop(0)
 
-    private fun page(content: List<Map<String, Any?>>) = mapOf(
-        "content" to content,
-        "totalElements" to content.size,
-        "totalPages" to 1,
-        "size" to 20,
-        "number" to 0,
-    )
+    /** A Spring `Page`, with Spring's default page size of 20 and its cap of 2000. */
+    private fun page(all: List<Map<String, Any?>>, number: Int, requestedSize: Int): Map<String, Any?> {
+        val size = requestedSize.coerceIn(1, 2000)
+        return mapOf(
+            "content" to all.drop(number * size).take(size),
+            "totalElements" to all.size,
+            "totalPages" to (all.size + size - 1) / size,
+            "size" to size,
+            "number" to number,
+            "last" to ((number + 1) * size >= all.size),
+        )
+    }
 
     private fun HttpExchange.bearer(): String? =
         requestHeaders.getFirst("Authorization")?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")

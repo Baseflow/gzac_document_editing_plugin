@@ -49,6 +49,37 @@ class ConfigurationPushTest : AppTest() {
     }
 
     @Test
+    fun `a push accepted for other content than the app serves is refused with 409`() {
+        val id = UUID.randomUUID().toString()
+
+        val response = asGzac("POST", "/api/host/configurations/$id", pushBody(expectedContentHash = "sha256:0000"))
+
+        assertThat(response.statusCode()).isEqualTo(409)
+        assertThat(listed().map { it["configurationId"] }).doesNotContain(id)
+    }
+
+    @Test
+    fun `a push accepted for the content the app serves is stored`() {
+        val id = UUID.randomUUID().toString()
+        val served = json.readTree(asGzac("GET", "/api/host/plugins").body())[0]["contentHash"].asText()
+
+        val response = asGzac("POST", "/api/host/configurations/$id", pushBody(expectedContentHash = served))
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(listed().map { it["configurationId"] }).contains(id)
+    }
+
+    @Test
+    fun `a push for another plugin version is refused`() {
+        val id = UUID.randomUUID().toString()
+
+        val response = asGzac("POST", "/api/host/configurations/$id", pushBody(pluginVersion = "9.9.9"))
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(listed().map { it["configurationId"] }).doesNotContain(id)
+    }
+
+    @Test
     fun `a push without service token is refused`() {
         val id = UUID.randomUUID().toString()
 
@@ -63,11 +94,14 @@ fun pushBody(
     gzacBaseUrl: String = "http://gzac.example",
     ownerId: String = "owner",
     serviceToken: String = "service-token",
-    grantedCapabilities: List<String> = listOf("gzac_api", "http_request", "frontend_data"),
+    grantedCapabilities: List<String> = listOf("gzac_api", "frontend_data"),
+    pluginVersion: String = "0.1.0",
+    expectedContentHash: String? = null,
 ): String = jacksonObjectMapper().writeValueAsString(
     mapOf(
         "pluginId" to "document-editing",
-        "pluginVersion" to "0.1.0",
+        "pluginVersion" to pluginVersion,
+        "expectedContentHash" to expectedContentHash,
         "title" to "Open Zaak",
         "properties" to mapOf(
             "documentenApiUrl" to "https://openzaak.example/documenten/api/v1",
