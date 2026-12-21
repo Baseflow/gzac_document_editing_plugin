@@ -11,9 +11,17 @@ import java.net.http.HttpClient
 import java.time.Duration
 import java.util.UUID
 
-/** GZAC's answer to a call: a status and, when GZAC sent one, a JSON body. */
+/**
+ * GZAC's answer to a call: a status and, when GZAC sent one, a JSON body. Callers decide what an
+ * answer means through these predicates, never by comparing status codes themselves.
+ */
 data class GzacResponse(val status: Int, val body: JsonNode?) {
     val ok get() = status in 200..299
+
+    /** GZAC refused the token or the Case Worker's permissions. */
+    val refused get() = status == 401 || status == 403
+
+    val notFound get() = status == 404
 }
 
 /**

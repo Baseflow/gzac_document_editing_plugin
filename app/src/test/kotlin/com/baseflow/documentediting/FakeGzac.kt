@@ -23,6 +23,17 @@ class FakeGzac {
     /** User tokens GZAC accepts, and the Case Worker each belongs to. */
     val caseWorkers = ConcurrentHashMap<String, CaseWorker>()
 
+    /**
+     * Mints a user token for a Case Worker, as GZAC does when it opens the case tab. Every token is
+     * new: the app caches verdicts per token for up to 60 seconds, so a reused token would carry
+     * one test's verdict into the next.
+     */
+    fun mintUserToken(configurationId: String, expiresAt: Instant): String {
+        val token = "user-token-${java.util.UUID.randomUUID()}"
+        caseWorkers[token] = CaseWorker(configurationId, "case-worker-$token", expiresAt)
+        return token
+    }
+
     /** What GZAC lets each user see: (caseId, token) → Documents. */
     val documents = ConcurrentHashMap<Pair<String, String>, List<Map<String, Any?>>>()
 

@@ -44,8 +44,8 @@ class UserTokens(
         } catch (_: GzacUnreachableException) {
             return TokenVerdict.Unavailable
         }
-        if (response.status == 401 || response.status == 403) return TokenVerdict.Invalid
-        if (response.status != 200) return TokenVerdict.Unavailable
+        if (response.refused) return TokenVerdict.Invalid
+        if (!response.ok) return TokenVerdict.Unavailable
 
         val configurationId = response.body?.get("configurationId")?.asText()?.let { runCatching { UUID.fromString(it) }.getOrNull() }
         val expiresAt = response.body?.get("expiresAt")?.asText()?.let { runCatching { Instant.parse(it) }.getOrNull() }

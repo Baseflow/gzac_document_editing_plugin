@@ -1,5 +1,6 @@
 package com.baseflow.documentediting
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.servlet.FilterChain
 import jakarta.servlet.ReadListener
 import jakarta.servlet.ServletInputStream
@@ -29,6 +30,7 @@ import javax.crypto.spec.SecretKeySpec
 class GzacSignatureFilter(
     properties: AppProperties,
     private val clock: Clock,
+    private val objectMapper: ObjectMapper,
 ) : OncePerRequestFilter() {
 
     private val key = SecretKeySpec(properties.adminToken.toByteArray(), ALGORITHM)
@@ -43,7 +45,7 @@ class GzacSignatureFilter(
             log.warn("Rejected GZAC call {} {}: {}", request.method, request.requestURI, error)
             response.status = HttpServletResponse.SC_UNAUTHORIZED
             response.contentType = "application/json"
-            response.writer.write("""{"error":"Unauthorized"}""")
+            response.writer.write(objectMapper.writeValueAsString(errorBody("Unauthorized")))
             return
         }
         chain.doFilter(CachedBodyRequest(request, body), response)

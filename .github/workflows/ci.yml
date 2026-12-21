@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: case-tab/package-lock.json
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Browser for the case-tab tests (Seam 2). Docker for Testcontainers is preinstalled on the runner.
+      - name: Install Chromium
+        working-directory: case-tab
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+
+      - name: Check
+        run: ./gradlew check --console=plain

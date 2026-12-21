@@ -41,14 +41,37 @@ kotlin {
     }
 }
 
-// The case-tab bundle is built in ../case-tab (run `npm ci` there once); the app serves it from `bundles/`.
+// The case-tab bundle lives in ../case-tab; the app serves its build output from `bundles/`.
+// `./gradlew check` runs everything: app tests, the bundle's typecheck and its browser tests.
 val caseTab = rootProject.layout.projectDirectory.dir("case-tab")
+
+val caseTabInstall by tasks.registering(Exec::class) {
+    workingDir = caseTab.asFile
+    commandLine("npm", "ci", "--no-audit", "--no-fund")
+    inputs.files(caseTab.file("package.json"), caseTab.file("package-lock.json"))
+    outputs.dir(caseTab.dir("node_modules"))
+}
+
 val buildCaseTab by tasks.registering(Exec::class) {
+    dependsOn(caseTabInstall)
     workingDir = caseTab.asFile
     commandLine("npm", "run", "build")
     inputs.dir(caseTab.dir("src"))
     inputs.files(caseTab.file("build.mjs"), caseTab.file("package-lock.json"))
     outputs.dir(caseTab.dir("dist"))
+}
+
+val caseTabTypecheck by tasks.registering(Exec::class) {
+    dependsOn(caseTabInstall)
+    workingDir = caseTab.asFile
+    commandLine("npm", "run", "typecheck")
+}
+
+// Seam 2. Needs Chromium once: `npx playwright install chromium` in case-tab/.
+val caseTabTest by tasks.registering(Exec::class) {
+    dependsOn(buildCaseTab)
+    workingDir = caseTab.asFile
+    commandLine("npx", "playwright", "test")
 }
 
 tasks.processResources {
@@ -57,6 +80,17 @@ tasks.processResources {
     }
 }
 
+tasks.check {
+    dependsOn(caseTabTypecheck, caseTabTest)
+}
+
+// Seam 1. Needs Docker for the Testcontainers PostgreSQL.
 tasks.withType<Test> {
     useJUnitPlatform()
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStackTraces = false
+        showCauses = false
+    }
 }

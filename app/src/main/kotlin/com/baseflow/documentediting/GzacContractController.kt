@@ -39,14 +39,14 @@ class GzacContractController(
     @PostMapping("/api/host/configurations/{id}")
     fun push(@PathVariable id: UUID, @RequestBody body: ConfigurationPush): ResponseEntity<Any> {
         if (body.serviceToken.isNullOrBlank() || body.gzacBaseUrl.isNullOrBlank()) {
-            return ResponseEntity.badRequest().body(mapOf("error" to "serviceToken and gzacBaseUrl are required"))
+            return errorResponse(HttpStatus.BAD_REQUEST, "serviceToken and gzacBaseUrl are required")
         }
         if (body.pluginId != manifest.pluginId || body.pluginVersion != manifest.version) {
-            return ResponseEntity.badRequest().body(mapOf("error" to "This app serves ${manifest.pluginId}@${manifest.version}"))
+            return errorResponse(HttpStatus.BAD_REQUEST, "This app serves ${manifest.pluginId}@${manifest.version}")
         }
         // The admin accepted a footprint; refuse to run under one they didn't accept.
         if (body.expectedContentHash != null && body.expectedContentHash != manifest.contentHash) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf("error" to "Served content differs from the accepted content"))
+            return errorResponse(HttpStatus.CONFLICT, "Served content differs from the accepted content")
         }
         configurations.upsert(
             Configuration(
@@ -85,7 +85,7 @@ class GzacContractController(
     @PutMapping("/api/host/gzac-instances")
     fun announce(@RequestBody body: GzacInstance): ResponseEntity<Any> {
         if (body.gzacBaseUrl.isNullOrBlank() || body.frontendOrigins == null) {
-            return ResponseEntity.badRequest().body(mapOf("error" to "Expected {gzacBaseUrl, frontendOrigins[]}"))
+            return errorResponse(HttpStatus.BAD_REQUEST, "Expected {gzacBaseUrl, frontendOrigins[]}")
         }
         val origins = frameAncestors.announce(body.gzacBaseUrl, body.frontendOrigins)
         return ResponseEntity.ok(mapOf("gzacBaseUrl" to body.gzacBaseUrl, "frontendOrigins" to origins))
