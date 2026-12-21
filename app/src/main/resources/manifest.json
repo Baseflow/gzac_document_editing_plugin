@@ -2,7 +2,9 @@
   "pluginId": "document-editing",
   "version": "0.1.0",
   "provider": "Baseflow",
-  "compatibility": { "minGzacVersion": "13.56.0" },
+  "compatibility": {
+    "minGzacVersion": "13.56.0"
+  },
   "translations": {
     "en": {
       "name": "Document editing",
@@ -11,7 +13,15 @@
       "caseTab.loading": "Loading documents…",
       "caseTab.empty": "This case has no documents.",
       "caseTab.error": "The documents could not be loaded.",
-      "caseTab.column.titel": "Title"
+      "caseTab.column.titel": "Title",
+      "config.documentenApiUrl.label": "Documenten API URL",
+      "config.documentenApiUrl.tooltip": "Base URL of the Documenten API that stores the case documents, e.g. https://openzaak.example/documenten/api/v1",
+      "config.clientId.label": "Client ID",
+      "config.clientId.tooltip": "Client ID the app uses to call the Documenten API.",
+      "config.clientSecret.label": "Client secret",
+      "config.clientSecret.tooltip": "Secret belonging to the client ID. Leave empty to keep the stored secret.",
+      "config.collaboraUrl.label": "Collabora URL",
+      "config.collaboraUrl.tooltip": "Base URL of the Collabora Online server that opens the documents."
     },
     "nl": {
       "name": "Documenten bewerken",
@@ -20,7 +30,15 @@
       "caseTab.loading": "Documenten laden…",
       "caseTab.empty": "Deze zaak heeft geen documenten.",
       "caseTab.error": "De documenten konden niet worden geladen.",
-      "caseTab.column.titel": "Titel"
+      "caseTab.column.titel": "Titel",
+      "config.documentenApiUrl.label": "Documenten API-URL",
+      "config.documentenApiUrl.tooltip": "Basis-URL van de Documenten API waarin de documenten van de zaak staan, bijvoorbeeld https://openzaak.example/documenten/api/v1",
+      "config.clientId.label": "Client-ID",
+      "config.clientId.tooltip": "Client-ID waarmee de app de Documenten API aanroept.",
+      "config.clientSecret.label": "Client-secret",
+      "config.clientSecret.tooltip": "Secret bij de client-ID. Laat leeg om het opgeslagen secret te behouden.",
+      "config.collaboraUrl.label": "Collabora-URL",
+      "config.collaboraUrl.tooltip": "Basis-URL van de Collabora Online-server die de documenten opent."
     }
   },
   "configurationSchema": {
@@ -47,17 +65,33 @@
         "title": "Collabora URL"
       }
     },
-    "required": ["documentenApiUrl", "clientId", "clientSecret", "collaboraUrl"],
+    "required": [
+      "documentenApiUrl",
+      "clientId",
+      "clientSecret",
+      "collaboraUrl"
+    ],
     "additionalProperties": false
   },
   "permissions": {
-    "capabilities": ["gzac_api", "frontend_data"],
+    "capabilities": [
+      "gzac_api",
+      "frontend_data"
+    ],
     "endpoints": [
-      { "method": "GET", "pattern": "/api/v2/zaken-api/document/*/files" }
+      {
+        "method": "GET",
+        "pattern": "/api/v2/zaken-api/document/*/files"
+      }
     ]
   },
   "frontendBundles": [
-    { "type": "case-tab", "key": "documents", "title": "Documenten", "path": "/bundles/case-tab.html" }
+    {
+      "type": "case-tab",
+      "key": "documents",
+      "title": "Documenten",
+      "path": "/bundles/case-tab.html"
+    }
   ],
   "actions": []
 }

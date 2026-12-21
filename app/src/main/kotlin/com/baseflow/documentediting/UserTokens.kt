@@ -11,8 +11,12 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** What GZAC says about a user token. */
 sealed interface TokenVerdict {
-    data class Valid(val configurationId: UUID) : TokenVerdict
+    data class Valid(
+        val configurationId: UUID,
+    ) : TokenVerdict
+
     data object Invalid : TokenVerdict
+
     data object Unavailable : TokenVerdict
 }
 
@@ -27,11 +31,17 @@ class UserTokens(
     private val gzac: GzacClient,
     private val clock: Clock,
 ) {
-    private data class Cached(val configurationId: UUID, val validUntil: Instant)
+    private data class Cached(
+        val configurationId: UUID,
+        val validUntil: Instant,
+    )
 
     private val cache = ConcurrentHashMap<String, Cached>()
 
-    fun verify(gzacBaseUrl: String, userToken: String): TokenVerdict {
+    fun verify(
+        gzacBaseUrl: String,
+        userToken: String,
+    ): TokenVerdict {
         val key = cacheKey(gzacBaseUrl, userToken)
         val now = clock.instant()
         cache[key]?.let { cached ->
@@ -39,16 +49,25 @@ class UserTokens(
             cache.remove(key)
         }
 
-        val response = try {
-            gzac.introspect(gzacBaseUrl, userToken)
-        } catch (_: GzacUnreachableException) {
-            return TokenVerdict.Unavailable
-        }
+        val response =
+            try {
+                gzac.introspect(gzacBaseUrl, userToken)
+            } catch (_: GzacUnreachableException) {
+                return TokenVerdict.Unavailable
+            }
         if (response.refused) return TokenVerdict.Invalid
         if (!response.ok) return TokenVerdict.Unavailable
 
-        val configurationId = response.body?.get("configurationId")?.asText()?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-        val expiresAt = response.body?.get("expiresAt")?.asText()?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        val configurationId =
+            response.body
+                ?.get("configurationId")
+                ?.asText()
+                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        val expiresAt =
+            response.body
+                ?.get("expiresAt")
+                ?.asText()
+                ?.let { runCatching { Instant.parse(it) }.getOrNull() }
         if (configurationId == null || expiresAt == null) return TokenVerdict.Unavailable
         if (!expiresAt.isAfter(now)) return TokenVerdict.Invalid
 
@@ -62,8 +81,10 @@ class UserTokens(
     }
 
     /** The cache holds hashes, never tokens. */
-    private fun cacheKey(gzacBaseUrl: String, userToken: String): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest("$gzacBaseUrl\n$userToken".toByteArray()))
+    private fun cacheKey(
+        gzacBaseUrl: String,
+        userToken: String,
+    ): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest("$gzacBaseUrl\n$userToken".toByteArray()))
 
     private companion object {
         val MAX_CACHE: Duration = Duration.ofSeconds(60)

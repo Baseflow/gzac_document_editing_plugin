@@ -6,12 +6,15 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class ConfigurationPushTest : AppTest() {
-
     private val json = jacksonObjectMapper()
 
     private fun listed(): List<Map<String, Any?>> =
-        json.readValue(asGzac("GET", "/api/host/configurations").body(), List::class.java)
-            .map { @Suppress("UNCHECKED_CAST") (it as Map<String, Any?>) }
+        json
+            .readValue(asGzac("GET", "/api/host/configurations").body(), List::class.java)
+            .map {
+                @Suppress("UNCHECKED_CAST")
+                (it as Map<String, Any?>)
+            }
 
     @Test
     fun `a pushed configuration is listed as a summary without secrets`() {
@@ -97,22 +100,24 @@ fun pushBody(
     grantedCapabilities: List<String> = listOf("gzac_api", "frontend_data"),
     pluginVersion: String = "0.1.0",
     expectedContentHash: String? = null,
-): String = jacksonObjectMapper().writeValueAsString(
-    mapOf(
-        "pluginId" to "document-editing",
-        "pluginVersion" to pluginVersion,
-        "expectedContentHash" to expectedContentHash,
-        "title" to "Open Zaak",
-        "properties" to mapOf(
-            "documentenApiUrl" to "https://openzaak.example/documenten/api/v1",
-            "clientId" to "document-editing",
-            "clientSecret" to "s3cret",
-            "collaboraUrl" to "https://collabora.example",
+): String =
+    jacksonObjectMapper().writeValueAsString(
+        mapOf(
+            "pluginId" to "document-editing",
+            "pluginVersion" to pluginVersion,
+            "expectedContentHash" to expectedContentHash,
+            "title" to "Open Zaak",
+            "properties" to
+                mapOf(
+                    "documentenApiUrl" to "https://openzaak.example/documenten/api/v1",
+                    "clientId" to "document-editing",
+                    "clientSecret" to "s3cret",
+                    "collaboraUrl" to "https://collabora.example",
+                ),
+            "serviceToken" to serviceToken,
+            "gzacBaseUrl" to gzacBaseUrl,
+            "ownerId" to ownerId,
+            "grantedCapabilities" to grantedCapabilities,
+            "grantedEndpoints" to listOf(mapOf("method" to "GET", "pattern" to "/api/v2/zaken-api/document/*/files")),
         ),
-        "serviceToken" to serviceToken,
-        "gzacBaseUrl" to gzacBaseUrl,
-        "ownerId" to ownerId,
-        "grantedCapabilities" to grantedCapabilities,
-        "grantedEndpoints" to listOf(mapOf("method" to "GET", "pattern" to "/api/v2/zaken-api/document/*/files")),
-    ),
-)
+    )

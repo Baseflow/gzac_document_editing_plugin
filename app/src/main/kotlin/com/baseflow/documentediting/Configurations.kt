@@ -5,8 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
-import java.time.Clock
 import java.sql.Timestamp
+import java.time.Clock
 import java.util.UUID
 
 /** A configuration as GZAC pushed it: one Documenten API, its credentials, and how to call GZAC back. */
@@ -28,10 +28,10 @@ class Configurations(
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
-
     fun upsert(configuration: Configuration) {
-        jdbc.sql(
-            """
+        jdbc
+            .sql(
+                """
             insert into configuration (id, plugin_id, plugin_version, owner_id, title, gzac_base_url, service_token,
                                        properties, granted_capabilities, updated_at)
             values (:id, :pluginId, :pluginVersion, :ownerId, :title, :gzacBaseUrl, :serviceToken,
@@ -42,8 +42,7 @@ class Configurations(
                 properties = excluded.properties, granted_capabilities = excluded.granted_capabilities,
                 updated_at = excluded.updated_at
             """,
-        )
-            .param("id", configuration.id)
+            ).param("id", configuration.id)
             .param("pluginId", configuration.pluginId)
             .param("pluginVersion", configuration.pluginVersion)
             .param("ownerId", configuration.ownerId)
@@ -59,7 +58,12 @@ class Configurations(
     fun delete(id: UUID): Boolean = jdbc.sql("delete from configuration where id = :id").param("id", id).update() > 0
 
     fun find(id: UUID): Configuration? =
-        jdbc.sql("select * from configuration where id = :id").param("id", id).query(::toConfiguration).optional().orElse(null)
+        jdbc
+            .sql("select * from configuration where id = :id")
+            .param("id", id)
+            .query(::toConfiguration)
+            .optional()
+            .orElse(null)
 
     fun all(): List<Configuration> = jdbc.sql("select * from configuration order by id").query(::toConfiguration).list()
 
@@ -67,7 +71,10 @@ class Configurations(
         val PROPERTIES_TYPE = object : TypeReference<Map<String, Any?>>() {}
     }
 
-    private fun toConfiguration(rs: ResultSet, @Suppress("UNUSED_PARAMETER") row: Int) = Configuration(
+    private fun toConfiguration(
+        rs: ResultSet,
+        @Suppress("UNUSED_PARAMETER") row: Int,
+    ) = Configuration(
         id = rs.getObject("id", UUID::class.java),
         pluginId = rs.getString("plugin_id"),
         pluginVersion = rs.getString("plugin_version"),

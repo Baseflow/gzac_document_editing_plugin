@@ -4,10 +4,8 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.net.http.HttpRequest
-import java.time.Instant
 
 class GzacContractTest : AppTest() {
-
     private val json = jacksonObjectMapper()
 
     @Test
@@ -35,6 +33,13 @@ class GzacContractTest : AppTest() {
             .contains("GET /api/v2/zaken-api/document/*/files")
         assertThat(manifest["permissions"]["capabilities"].map { it.asText() }).containsExactlyInAnyOrder("gzac_api", "frontend_data")
         assertThat(plugins[0]["contentHash"].asText()).startsWith("sha256:")
+        for (language in listOf("nl", "en")) {
+            for (property in listOf("documentenApiUrl", "clientId", "clientSecret", "collaboraUrl")) {
+                assertThat(manifest["translations"][language]["config.$property.label"]?.asText())
+                    .describedAs("$language label for $property")
+                    .isNotBlank()
+            }
+        }
     }
 
     @Test
@@ -47,11 +52,17 @@ class GzacContractTest : AppTest() {
     @Test
     fun `wrongly signed contract calls are rejected`() {
         val ts = clock.instant().toString()
-        val response = send(
-            HttpRequest.newBuilder(url("/api/host/plugins")).GET()
-                .header("X-Valtimo-Timestamp", ts)
-                .header("X-Valtimo-Signature", GzacSigner("some-other-secret-value").sign("GET", "/api/host/plugins", ts, ByteArray(0))),
-        )
+        val response =
+            send(
+                HttpRequest
+                    .newBuilder(url("/api/host/plugins"))
+                    .GET()
+                    .header("X-Valtimo-Timestamp", ts)
+                    .header(
+                        "X-Valtimo-Signature",
+                        GzacSigner("some-other-secret-value").sign("GET", "/api/host/plugins", ts, ByteArray(0)),
+                    ),
+            )
 
         assertThat(response.statusCode()).isEqualTo(401)
     }
@@ -60,11 +71,14 @@ class GzacContractTest : AppTest() {
     fun `stale signatures are rejected`() {
         val path = "/api/host/plugins"
         val stale = clock.instant().minusSeconds(6 * 60).toString()
-        val response = send(
-            HttpRequest.newBuilder(url(path)).GET()
-                .header("X-Valtimo-Timestamp", stale)
-                .header("X-Valtimo-Signature", signer.sign("GET", path, stale, ByteArray(0))),
-        )
+        val response =
+            send(
+                HttpRequest
+                    .newBuilder(url(path))
+                    .GET()
+                    .header("X-Valtimo-Timestamp", stale)
+                    .header("X-Valtimo-Signature", signer.sign("GET", path, stale, ByteArray(0))),
+            )
 
         assertThat(response.statusCode()).isEqualTo(401)
     }

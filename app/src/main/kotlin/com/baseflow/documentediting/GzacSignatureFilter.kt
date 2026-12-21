@@ -32,13 +32,16 @@ class GzacSignatureFilter(
     private val clock: Clock,
     private val objectMapper: ObjectMapper,
 ) : OncePerRequestFilter() {
-
     private val key = SecretKeySpec(properties.adminToken.toByteArray(), ALGORITHM)
     private val seenSignatures = ConcurrentHashMap<String, Instant>()
 
     override fun shouldNotFilter(request: HttpServletRequest) = !request.requestURI.startsWith("/api/host/")
 
-    override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
+    override fun doFilterInternal(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        chain: FilterChain,
+    ) {
         val body = request.inputStream.readAllBytes()
         val error = verify(request, body)
         if (error != null) {
@@ -51,14 +54,18 @@ class GzacSignatureFilter(
         chain.doFilter(CachedBodyRequest(request, body), response)
     }
 
-    private fun verify(request: HttpServletRequest, body: ByteArray): String? {
+    private fun verify(
+        request: HttpServletRequest,
+        body: ByteArray,
+    ): String? {
         val signature = request.getHeader(SIGNATURE_HEADER) ?: return "missing signature"
         val timestamp = request.getHeader(TIMESTAMP_HEADER) ?: return "missing timestamp"
-        val signedAt = try {
-            Instant.parse(timestamp)
-        } catch (_: DateTimeParseException) {
-            return "invalid timestamp"
-        }
+        val signedAt =
+            try {
+                Instant.parse(timestamp)
+            } catch (_: DateTimeParseException) {
+                return "invalid timestamp"
+            }
         val now = clock.instant()
         if (Duration.between(signedAt, now).abs() > MAX_DRIFT) return "timestamp outside window"
 
@@ -72,27 +79,48 @@ class GzacSignatureFilter(
         return null
     }
 
-    private fun sign(method: String, path: String, timestamp: String, body: ByteArray): String {
+    private fun sign(
+        method: String,
+        path: String,
+        timestamp: String,
+        body: ByteArray,
+    ): String {
         val bodyHash = MessageDigest.getInstance("SHA-256").digest(body).toHex()
         val mac = Mac.getInstance(ALGORITHM).apply { init(key) }
         return mac.doFinal("${method.uppercase()}\n$path\n$timestamp\n$bodyHash".toByteArray()).toHex()
     }
 
-    private fun ByteArray.toHex() = java.util.HexFormat.of().formatHex(this)
+    private fun ByteArray.toHex() =
+        java.util.HexFormat
+            .of()
+            .formatHex(this)
 
     /** Lets the controller read the body the signature was checked against. */
-    private class CachedBodyRequest(request: HttpServletRequest, private val body: ByteArray) : HttpServletRequestWrapper(request) {
+    private class CachedBodyRequest(
+        request: HttpServletRequest,
+        private val body: ByteArray,
+    ) : HttpServletRequestWrapper(request) {
         override fun getInputStream(): ServletInputStream {
             val bytes = ByteArrayInputStream(body)
             return object : ServletInputStream() {
                 override fun read() = bytes.read()
-                override fun read(b: ByteArray, off: Int, len: Int) = bytes.read(b, off, len)
+
+                override fun read(
+                    b: ByteArray,
+                    off: Int,
+                    len: Int,
+                ) = bytes.read(b, off, len)
+
                 override fun isFinished() = bytes.available() == 0
+
                 override fun isReady() = true
+
                 override fun setReadListener(listener: ReadListener) = throw UnsupportedOperationException()
             }
         }
+
         override fun getContentLength() = body.size
+
         override fun getContentLengthLong() = body.size.toLong()
     }
 

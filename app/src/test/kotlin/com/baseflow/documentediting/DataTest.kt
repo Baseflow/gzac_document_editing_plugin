@@ -11,7 +11,6 @@ import java.util.UUID
 
 /** The case tab's calls to the app, as GZAC's iframe proxy forwards them to `/data`. */
 class DataTest : AppTest() {
-
     private val json = jacksonObjectMapper()
     private val configurationId = UUID.randomUUID().toString()
     private val caseId = UUID.randomUUID().toString()
@@ -22,21 +21,29 @@ class DataTest : AppTest() {
     }
 
     /** A Case Worker who opened the case tab; returns their user token. */
-    private fun caseWorker(configuration: String = configurationId, validFor: Duration = Duration.ofMinutes(5)): String =
-        gzac.mintUserToken(configuration, clock.instant().plus(validFor))
+    private fun caseWorker(
+        configuration: String = configurationId,
+        validFor: Duration = Duration.ofMinutes(5),
+    ): String = gzac.mintUserToken(configuration, clock.instant().plus(validFor))
 
-    private fun asCaseTab(token: String?, path: String = "/documents", configuration: String = configurationId): HttpResponse<String> {
-        val body = json.writeValueAsString(
-            mapOf(
-                "configurationId" to configuration,
-                "method" to "GET",
-                "path" to path,
-                "context" to mapOf("documentId" to caseId, "pluginConfigurationId" to configuration),
-                "userToken" to token,
-            ),
-        )
+    private fun asCaseTab(
+        token: String?,
+        path: String = "/documents",
+        configuration: String = configurationId,
+    ): HttpResponse<String> {
+        val body =
+            json.writeValueAsString(
+                mapOf(
+                    "configurationId" to configuration,
+                    "method" to "GET",
+                    "path" to path,
+                    "context" to mapOf("documentId" to caseId, "pluginConfigurationId" to configuration),
+                    "userToken" to token,
+                ),
+            )
         return send(
-            HttpRequest.newBuilder(url("/plugins/document-editing/0.1.0/data"))
+            HttpRequest
+                .newBuilder(url("/plugins/document-editing/0.1.0/data"))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)),
         )
@@ -102,7 +109,11 @@ class DataTest : AppTest() {
     @Test
     fun `a configuration without the frontend_data grant is refused with 403`() {
         val ungranted = UUID.randomUUID().toString()
-        asGzac("POST", "/api/host/configurations/$ungranted", pushBody(gzacBaseUrl = gzac.baseUrl, grantedCapabilities = listOf("gzac_api")))
+        asGzac(
+            "POST",
+            "/api/host/configurations/$ungranted",
+            pushBody(gzacBaseUrl = gzac.baseUrl, grantedCapabilities = listOf("gzac_api")),
+        )
         val tokenA = caseWorker(configuration = ungranted)
         gzac.documents[caseId to tokenA] = listOf(gzacDocument("Besluit"))
 

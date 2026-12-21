@@ -25,7 +25,6 @@ class DataController(
     private val userTokens: UserTokens,
     private val gzac: GzacClient,
 ) {
-
     data class DataRequest(
         val configurationId: UUID? = null,
         val method: String? = null,
@@ -35,20 +34,31 @@ class DataController(
     )
 
     @PostMapping("/plugins/{pluginId}/{version}/data")
-    fun data(@PathVariable pluginId: String, @PathVariable version: String, @RequestBody request: DataRequest): ResponseEntity<Any> {
+    fun data(
+        @PathVariable pluginId: String,
+        @PathVariable version: String,
+        @RequestBody request: DataRequest,
+    ): ResponseEntity<Any> {
         if (pluginId != manifest.pluginId || version != manifest.version) return errorResponse(HttpStatus.NOT_FOUND, "Unknown plugin")
 
         // One answer for unknown, foreign and ungranted configurations, so this public route doesn't reveal which exist.
-        val configuration = request.configurationId?.let(configurations::find)
-            ?.takeIf { it.pluginId == pluginId && it.pluginVersion == version && FRONTEND_DATA in it.grantedCapabilities }
-            ?: return errorResponse(HttpStatus.FORBIDDEN, "Configuration not available")
+        val configuration =
+            request.configurationId
+                ?.let(configurations::find)
+                ?.takeIf { it.pluginId == pluginId && it.pluginVersion == version && FRONTEND_DATA in it.grantedCapabilities }
+                ?: return errorResponse(HttpStatus.FORBIDDEN, "Configuration not available")
 
         val userToken = request.userToken?.takeIf { it.isNotBlank() } ?: return errorResponse(HttpStatus.UNAUTHORIZED, "Missing user token")
         when (val verdict = userTokens.verify(configuration.gzacBaseUrl, userToken)) {
             TokenVerdict.Invalid -> return errorResponse(HttpStatus.UNAUTHORIZED, "Invalid or expired user token")
-            TokenVerdict.Unavailable -> return errorResponse(HttpStatus.SERVICE_UNAVAILABLE, "User token validation is currently unavailable")
+            TokenVerdict.Unavailable -> return errorResponse(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "User token validation is currently unavailable",
+            )
             is TokenVerdict.Valid ->
-                if (verdict.configurationId != configuration.id) return errorResponse(HttpStatus.FORBIDDEN, "User token is not valid for this configuration")
+                if (verdict.configurationId != configuration.id) {
+                    return errorResponse(HttpStatus.FORBIDDEN, "User token is not valid for this configuration")
+                }
         }
 
         return try {
@@ -62,9 +72,14 @@ class DataController(
     }
 
     /** The Case's Documents, as GZAC shows them to this Case Worker. GZAC calls the Case `documentId`. */
-    private fun documents(configuration: Configuration, userToken: String, context: Map<String, Any?>): ResponseEntity<Any> {
-        val caseId = (context["documentId"] as? String)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-            ?: return errorResponse(HttpStatus.BAD_REQUEST, "No Case in the tab context")
+    private fun documents(
+        configuration: Configuration,
+        userToken: String,
+        context: Map<String, Any?>,
+    ): ResponseEntity<Any> {
+        val caseId =
+            (context["documentId"] as? String)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?: return errorResponse(HttpStatus.BAD_REQUEST, "No Case in the tab context")
 
         val response = gzac.caseDocuments(configuration.gzacBaseUrl, userToken, caseId)
         return when {
@@ -77,10 +92,11 @@ class DataController(
         }
     }
 
-    private fun listRow(document: JsonNode) = mapOf(
-        "fileId" to document["fileId"]?.asText(),
-        "titel" to document["titel"]?.takeUnless { it.isNull }?.asText(),
-    )
+    private fun listRow(document: JsonNode) =
+        mapOf(
+            "fileId" to document["fileId"]?.asText(),
+            "titel" to document["titel"]?.takeUnless { it.isNull }?.asText(),
+        )
 
     private companion object {
         val log = LoggerFactory.getLogger(DataController::class.java)

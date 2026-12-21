@@ -13,7 +13,7 @@
     events: [],
     start(scenario) {
       const iframe = document.createElement("iframe");
-      iframe.sandbox = "allow-scripts allow-forms";
+      iframe.sandbox = "allow-scripts allow-forms allow-downloads";
       iframe.style.width = "800px";
       iframe.style.height = "600px";
       iframe.src = "http://localhost:4711/plugins/document-editing/0.1.0/bundles/case-tab.html";

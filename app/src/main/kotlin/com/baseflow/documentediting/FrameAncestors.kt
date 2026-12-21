@@ -12,7 +12,10 @@ import java.util.concurrent.ConcurrentHashMap
 class FrameAncestors {
     private val byInstance = ConcurrentHashMap<String, Set<String>>()
 
-    fun announce(gzacBaseUrl: String, frontendOrigins: List<String>): Set<String> {
+    fun announce(
+        gzacBaseUrl: String,
+        frontendOrigins: List<String>,
+    ): Set<String> {
         val origins = frontendOrigins.mapNotNull(::normalizeOrigin).toSet()
         byInstance[gzacBaseUrl] = origins
         return origins

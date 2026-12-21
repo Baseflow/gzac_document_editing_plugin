@@ -4,8 +4,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
@@ -27,7 +27,6 @@ const val ADMIN_TOKEN = "test-admin-token-0123456789"
 )
 @Import(AppTest.Containers::class)
 abstract class AppTest {
-
     @TestConfiguration(proxyBeanMethods = false)
     class Containers {
         @Bean
@@ -62,15 +61,20 @@ abstract class AppTest {
     fun url(path: String) = URI("http://localhost:$port$path")
 
     /** A call as GZAC: signed with the admin token, like `ExternalPluginHmacSigner`. */
-    fun asGzac(method: String, path: String, body: String = ""): HttpResponse<String> {
+    fun asGzac(
+        method: String,
+        path: String,
+        body: String = "",
+    ): HttpResponse<String> {
         val bytes = body.toByteArray()
-        val builder = HttpRequest.newBuilder(url(path))
-            .method(method, if (bytes.isEmpty()) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofByteArray(bytes))
-            .header("Content-Type", "application/json")
+        val builder =
+            HttpRequest
+                .newBuilder(url(path))
+                .method(method, if (bytes.isEmpty()) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofByteArray(bytes))
+                .header("Content-Type", "application/json")
         signer.headers(method, path, bytes, clock.instant()).forEach { (k, v) -> builder.header(k, v) }
         return http.send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
-    fun send(request: HttpRequest.Builder): HttpResponse<String> =
-        http.send(request.build(), HttpResponse.BodyHandlers.ofString())
+    fun send(request: HttpRequest.Builder): HttpResponse<String> = http.send(request.build(), HttpResponse.BodyHandlers.ofString())
 }

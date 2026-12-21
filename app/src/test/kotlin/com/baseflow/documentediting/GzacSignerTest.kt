@@ -6,10 +6,9 @@ import org.junit.jupiter.api.Test
 
 /** The test signer must agree with Valtimo's independent openssl vectors, or every signed test is suspect. */
 class GzacSignerTest {
-
     @Test
     fun `signs like GZAC for every golden vector`() {
-        val fixture = ObjectMapper().readTree(javaClass.getResource("/hmac-vectors.json"))
+        val fixture = javaClass.getResourceAsStream("/hmac-vectors.json")!!.use(ObjectMapper()::readTree)
         val signer = GzacSigner(fixture["secret"].asText())
 
         fixture["vectors"].forEach { v ->

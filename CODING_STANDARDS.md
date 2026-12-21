@@ -1,6 +1,6 @@
 # Coding standards
 
-Judgement calls the reviewer enforces. Mechanical rules live in `./gradlew check`.
+Judgement calls the reviewer enforces. Mechanical rules (ktlint, compiler warnings, types, tests) live in `./gradlew check`.
 
 ## Domain language
 

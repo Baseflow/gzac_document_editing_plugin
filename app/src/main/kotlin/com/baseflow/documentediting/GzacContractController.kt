@@ -21,23 +21,26 @@ class GzacContractController(
     private val configurations: Configurations,
     private val frameAncestors: FrameAncestors,
 ) {
-
     @GetMapping("/health")
     fun health() = mapOf("status" to "ok")
 
     @GetMapping("/api/host/plugins")
-    fun plugins() = listOf(
-        mapOf(
-            "pluginId" to manifest.pluginId,
-            "version" to manifest.version,
-            "manifest" to manifest.json,
-            "contentHash" to manifest.contentHash,
-        ),
-    )
+    fun plugins() =
+        listOf(
+            mapOf(
+                "pluginId" to manifest.pluginId,
+                "version" to manifest.version,
+                "manifest" to manifest.json,
+                "contentHash" to manifest.contentHash,
+            ),
+        )
 
     /** POST is an upsert: GZAC re-pushes every configuration on every poll with a fresh service token. */
     @PostMapping("/api/host/configurations/{id}")
-    fun push(@PathVariable id: UUID, @RequestBody body: ConfigurationPush): ResponseEntity<Any> {
+    fun push(
+        @PathVariable id: UUID,
+        @RequestBody body: ConfigurationPush,
+    ): ResponseEntity<Any> {
         if (body.serviceToken.isNullOrBlank() || body.gzacBaseUrl.isNullOrBlank()) {
             return errorResponse(HttpStatus.BAD_REQUEST, "serviceToken and gzacBaseUrl are required")
         }
@@ -65,25 +68,30 @@ class GzacContractController(
     }
 
     @DeleteMapping("/api/host/configurations/{id}")
-    fun delete(@PathVariable id: UUID): ResponseEntity<Void> {
+    fun delete(
+        @PathVariable id: UUID,
+    ): ResponseEntity<Void> {
         configurations.delete(id)
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build()
     }
 
     /** Summaries only: every GZAC instance shares the admin token, so tokens and properties never leave. */
     @GetMapping("/api/host/configurations")
-    fun list() = configurations.all().map {
-        mapOf(
-            "configurationId" to it.id,
-            "pluginId" to it.pluginId,
-            "pluginVersion" to it.pluginVersion,
-            "ownerId" to it.ownerId,
-        )
-    }
+    fun list() =
+        configurations.all().map {
+            mapOf(
+                "configurationId" to it.id,
+                "pluginId" to it.pluginId,
+                "pluginVersion" to it.pluginVersion,
+                "ownerId" to it.ownerId,
+            )
+        }
 
     /** Which GZAC frontends may frame the case tab; re-announced on every poll. */
     @PutMapping("/api/host/gzac-instances")
-    fun announce(@RequestBody body: GzacInstance): ResponseEntity<Any> {
+    fun announce(
+        @RequestBody body: GzacInstance,
+    ): ResponseEntity<Any> {
         if (body.gzacBaseUrl.isNullOrBlank() || body.frontendOrigins == null) {
             return errorResponse(HttpStatus.BAD_REQUEST, "Expected {gzacBaseUrl, frontendOrigins[]}")
         }
@@ -91,7 +99,10 @@ class GzacContractController(
         return ResponseEntity.ok(mapOf("gzacBaseUrl" to body.gzacBaseUrl, "frontendOrigins" to origins))
     }
 
-    data class GzacInstance(val gzacBaseUrl: String? = null, val frontendOrigins: List<String>? = null)
+    data class GzacInstance(
+        val gzacBaseUrl: String? = null,
+        val frontendOrigins: List<String>? = null,
+    )
 
     data class ConfigurationPush(
         val pluginId: String? = null,

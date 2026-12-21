@@ -1,6 +1,6 @@
 # The GZAC app contract
 
-What the app relies on from GZAC, and the details that are easy to get wrong. Each fact names its source in the Valtimo repository (`valtimo-platform/valtimo`, read at commit `7e00644cbd`). Re-check the source when GZAC is upgraded.
+What the app relies on from GZAC, and the details that are easy to get wrong. The app targets **Valtimo 13.56.0 or later** (the spec; `compatibility.minGzacVersion` in the manifest). Each fact names its source in [`valtimo-platform/valtimo`](https://github.com/valtimo-platform/valtimo) at tag `13.56.0`. Read the sources at that tag, not at a local branch: a fork or an older checkout differs. Re-check when the minimum version moves.
 
 The full contract: `dev-docs/external-plugins/develop-an-app.md`, `develop-a-plugin.md` and `valtimo-api-and-events.md`. The reference app is `plugin-host/sample-apps/demo-app/src`.
 
@@ -25,10 +25,12 @@ The full contract: `dev-docs/external-plugins/develop-an-app.md`, `develop-a-plu
 - `http_request`, `permissions.egress` and `x-egress-target` only configure the Wasm sandbox. An app doesn't run in one, so leave them out.
 - `x-secret: true` on a configuration property: GZAC stores it encrypted and never returns it to the browser.
 - A `frontendBundles[].title` is shown **literally** in admin pickers; only `page` bundles translate it. Tab strings come from `translations`, which the SDK loads from `/plugin-manifest`.
+- Without a `config` bundle, GZAC generates the configuration form from a flat `configurationSchema`, labelled per property by `config.<property>.label`, `.tooltip` and `.placeholder` in each language bucket. Source: `develop-a-plugin.md`, "The generated forms".
 
 ## The case-tab iframe
 
-- GZAC sandboxes the iframe with `allow-scripts allow-forms` and no `allow-same-origin`. The bundle runs at an opaque origin, so its requests carry `Origin: null`; the public routes answer CORS `*`. Source: `frontend/projects/valtimo/plugin/src/lib/components/external-plugin-iframe/`.
+- GZAC sandboxes the iframe with `allow-scripts allow-forms allow-downloads` and no `allow-same-origin`. The bundle's own CSP `sandbox` directive must grant the same, or it takes downloads away again. The bundle runs at an opaque origin, so its requests carry `Origin: null`; the public routes answer CORS `*`. Source: `frontend/projects/valtimo/plugin/src/lib/components/external-plugin-iframe/`.
+- The bundle can ask GZAC to open a case page with the SDK's `navigate` event, but only from a click handler and only to `/cases/<key>[/document/<id>[/<tab>]]`. Opening a new browser tab is not possible yet (#22).
 - GZAC sends `init` when the iframe loads, with `context` (`documentId` is the **Case** id), `accessToken`, `theme` and `locale`. `locale` comes from GZAC's translate service; `sdk.ready()` resolves once the init and the manifest translations are in.
 - `sdk.getPluginData(path)` is proxied by GZAC's frontend as `POST /plugins/{id}/{version}/data` with `{configurationId, method, path, query, body, context, userToken}`. The context is set by the browser, so treat it as untrusted.
 
